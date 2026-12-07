@@ -116,6 +116,29 @@ def test_jt_label_keeps_a_tiktok_username_and_joins_street_ward_province():
     assert province_of(label.address) == "An Giang"
 
 
+def test_jt_label_of_the_newer_layout_with_an_order_count_in_the_caption():
+    older = jt_page(
+        order="587300000000000002",
+        street=("Tân Một, Thái Hai, Việt", "Nam ,gọi đến số 0900000000 n", "hà ông Ba"),
+        ward="Xã Tân Cương,",
+        province="Thái Nguyên",
+    )
+    page = [
+        line("Order ID(1):", 149, 246, size=5.8, width=33) if ln.text == "Order ID:" else ln
+        for ln in older
+    ]
+
+    label = parse_jt(page)
+
+    assert label.order_id == "587300000000000002"
+    assert label.name == "user0000000000001"
+    assert label.address == (
+        "Tân Một, Thái Hai, Việt Nam,gọi đến số 0900000000 nhà ông Ba, "
+        "Xã Tân Cương, Thái Nguyên, Việt Nam"
+    )
+    assert province_of(label.address) == "Thái Nguyên"
+
+
 def test_jt_drops_the_inspection_note_the_barcode_digits_and_the_sort_codes():
     label = parse_jt(jt_page())
 

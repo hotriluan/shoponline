@@ -38,7 +38,8 @@ _JT_ADDRESS_MAX_X = 200.0  # the sort code sits to the right of this
 
 _VOWELS = set("aeiouy")
 _ORDER_SPX = re.compile(r"Mã đơn hàng:\s*(\S+)")
-_ORDER_JT = re.compile(r"Order ID:\s*(\d+)")
+# Older labels print `Order ID:`, newer ones `Order ID(1):` (the count of orders in the parcel).
+_ORDER_JT = re.compile(r"Order ID(?:\(\d+\))?:\s*(\d+)")
 
 
 @dataclass(frozen=True)
@@ -258,7 +259,7 @@ def _join_fragments(first: str, second: str) -> str:
 
 def parse_jt(lines: list[TextLine]) -> Label | None:
     """J&T label printed by TikTok: bold name beside `Người nhận`, bold address under the phone."""
-    order_id = _value_after(lines, "Order ID:", _ORDER_JT)
+    order_id = _value_after(lines, "Order ID", _ORDER_JT)
     label = next((line for line in lines if line.text.startswith("Người nhận")), None)
     phone = next((line for line in lines if line.text.startswith("(+84)")), None)
     if not order_id or label is None or phone is None:
