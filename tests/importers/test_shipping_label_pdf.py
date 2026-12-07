@@ -127,6 +127,8 @@ def test_jt_label_of_the_newer_layout_with_an_order_count_in_the_caption():
         line("Order ID(1):", 149, 246, size=5.8, width=33) if ln.text == "Order ID:" else ln
         for ln in older
     ]
+    # the vertical barcode digits at the right edge sit a little higher than the order number
+    page.insert(0, line("7", 283, 244.2, bold=True, size=3.8, width=7))
 
     label = parse_jt(page)
 

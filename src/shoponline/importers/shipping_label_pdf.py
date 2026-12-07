@@ -179,13 +179,15 @@ def _find(lines: list[TextLine], pattern: re.Pattern[str]) -> str:
 
 
 def _value_after(lines: list[TextLine], prefix: str, pattern: re.Pattern[str]) -> str:
-    """The value printed after a caption, in the same run or in the run beside it."""
+    """The value printed after a caption, in the same run or in the run beside it. Runs beside it
+    are read left to right: a barcode digit at the page edge can sit a little higher than the
+    value and must not come first."""
     for line in lines:
         if not line.text.startswith(prefix):
             continue
         beside = " ".join(
             other.text
-            for other in lines
+            for other in sorted(lines, key=lambda item: item.x0)
             if other is not line and abs(other.top - line.top) <= 3 and other.x0 >= line.x1 - 1
         )
         match = pattern.search(f"{line.text} {beside}")
