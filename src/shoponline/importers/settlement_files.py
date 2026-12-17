@@ -101,11 +101,21 @@ def _shopee(worksheet) -> SettlementFile:
     return _finish(result, errors, "Shopee")
 
 
+def _tiktok_line_key(transaction: str, settled_at: datetime, seen: dict[str, int]) -> str:
+    """TikTok lists an order again when it settles a later correction (a small fee, often 0), so
+    the transaction ID alone is not unique. The settlement day tells the lines apart, and `#n`
+    counts lines of one ID on one day in file order. An overlapping file gives the same keys, and
+    a changed amount on the same day stays an update."""
+    base = f"{transaction}|{settled_at.date().isoformat()}"
+    seen[base] = seen.get(base, 0) + 1
+    return f"{base}|#{seen[base]}"
+
+
 def _tiktok(worksheet) -> SettlementFile:
     table = read_sheet(worksheet, required=TIKTOK_REQUIRED)
     result = SettlementFile("TIKTOK")
     errors: list[str] = []
-    keys: set[str] = set()
+    seen: dict[str, int] = {}
     for row in table.rows:
         transaction = row["ID đơn hàng/điều chỉnh"]
         related = row["ID đơn hàng liên quan"]
@@ -121,18 +131,16 @@ def _tiktok(worksheet) -> SettlementFile:
             order_id = related or transaction
             if len(order_id) > MAX_ORDER_ID:
                 raise ValueError(f"Mã đơn dài quá {MAX_ORDER_ID} ký tự")
-            if len(transaction) > MAX_LINE_KEY:
-                raise ValueError("Khóa dòng quá dài")
-            if transaction in keys:
-                raise ValueError(f"ID giao dịch {transaction} lặp trong file")
-            keys.add(transaction)
             amount = parse_signed_money(row["Tổng số tiền quyết toán"], "Tổng số tiền quyết toán")
             when = _parse_time(
                 row["Thời gian quyết toán đơn hàng"],
                 ("%Y/%m/%d", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S"),
                 "Thời gian quyết toán đơn hàng",
             )
-            result.rows.append(SettlementRow(order_id, transaction, amount, when))
+            key = _tiktok_line_key(transaction, when, seen)
+            if len(key) > MAX_LINE_KEY:
+                raise ValueError("Khóa dòng quá dài")
+            result.rows.append(SettlementRow(order_id, key, amount, when))
         except ValueError as exc:
             errors.append(f"Dòng {row.number}: {exc}")
     return _finish(result, errors, "TikTok")

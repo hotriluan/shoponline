@@ -76,7 +76,7 @@ def test_tiktok_uses_the_related_order_id_and_reports_other_types(tmp_path):
         ("333", -2565),
         ("555", 10),
     ]
-    assert result.rows[3].line_key == "TX5"
+    assert result.rows[3].line_key == "TX5|2026-11-18|#1"
     assert result.skipped == ["Điều chỉnh: ID ADJ1, đơn liên quan 444"]
 
 
@@ -90,15 +90,30 @@ def test_rejects_unusable_amounts_with_the_row_number(tmp_path, amount):
         read_settlement_file(path)
 
 
-def test_rejects_a_long_order_id_and_a_repeated_tiktok_transaction(tmp_path):
+def test_rejects_a_long_order_id(tmp_path):
     path = shopee_settlement_file(tmp_path / "s.xlsx", [shopee_settlement_row("X" * 41, 1.0)])
     with pytest.raises(FileRejected, match="Mã đơn dài quá"):
         read_settlement_file(path)
+
+
+def test_tiktok_order_listed_again_for_a_later_correction_keeps_every_line(tmp_path):
+    """TikTok repeats an order's ID when it settles a later correction, on the same day or later."""
     path = tiktok_settlement_file(
-        tmp_path / "t.xlsx", [tiktok_settlement_row("1", "5"), tiktok_settlement_row("1", "6")]
+        tmp_path / "t.xlsx",
+        [
+            tiktok_settlement_row("1", "-85", settled="2026/12/15"),
+            tiktok_settlement_row("1", "97352", settled="2026/12/14"),
+            tiktok_settlement_row("2", "0", settled="2026/12/14"),
+            tiktok_settlement_row("2", "198102", settled="2026/12/14"),
+        ],
     )
-    with pytest.raises(FileRejected, match="lặp"):
-        read_settlement_file(path)
+    result = read_settlement_file(path)
+    assert [(r.platform_order_id, r.line_key, r.amount) for r in result.rows] == [
+        ("1", "1|2026-12-15|#1", -85),
+        ("1", "1|2026-12-14|#1", 97352),
+        ("2", "2|2026-12-14|#1", 0),
+        ("2", "2|2026-12-14|#2", 198102),
+    ]
 
 
 def test_rejects_lazada_unknown_files_and_files_without_rows(tmp_path):

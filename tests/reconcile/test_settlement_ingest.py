@@ -90,6 +90,26 @@ def test_tiktok_changed_amount_counts_as_updated(db, tmp_path):
     assert db.scalar(select(PlatformSettlement.import_batch_id)) == record.id
 
 
+def test_tiktok_correction_in_a_later_file_adds_to_the_order(db, tmp_path):
+    first = tiktok_settlement_file(
+        tmp_path / "a.xlsx", [tiktok_settlement_row("111", "97352", settled="2026/12/14")]
+    )
+    second = tiktok_settlement_file(
+        tmp_path / "b.xlsx",
+        [
+            tiktok_settlement_row("111", "-85", settled="2026/12/15"),
+            tiktok_settlement_row("111", "97352", settled="2026/12/14"),
+        ],
+    )
+    ingest_settlement(db, _record(first), "t")
+    result = ingest_settlement(db, _record(second), "t")
+    assert (result.new, result.updated, result.unchanged, result.orders) == (1, 0, 1, 1)
+    again = ingest_settlement(db, _record(second), "t")
+    assert (again.new, again.updated, again.unchanged) == (0, 0, 2)
+    assert _rows(db, "TIKTOK") == 2
+    assert db.scalar(select(func.sum(PlatformSettlement.amount))) == 97267
+
+
 def test_a_rejected_file_writes_nothing(db, tmp_path):
     with pytest.raises(FileRejected):
         ingest_settlement(db, _record(lazada_settlement_file(tmp_path / "l.xlsx")), "t")
